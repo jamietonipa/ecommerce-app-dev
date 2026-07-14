@@ -59,7 +59,7 @@ jobs:
       # CRITICAL,HIGH + exit-code 1 : le job (et donc toute la CI) échoue si une
       # faille critique ou élevée est détectée. C'est le garde-fou sécurité.
       - name: Scan Trivy (vulnérabilités CRITICAL/HIGH)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ecommerce-catalog:${{ github.sha }}
           severity: CRITICAL,HIGH
