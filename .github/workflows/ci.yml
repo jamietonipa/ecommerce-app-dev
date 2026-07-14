@@ -1,0 +1,67 @@
+name: CI
+
+# Se déclenche à chaque push et à chaque pull request visant `main`.
+# But : ne jamais laisser un code cassé ou une image vulnérable arriver sur `main`.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_VERSION: "10.0.x"
+
+jobs:
+  # ---- Job 1 : compile la solution et exécute les tests ----
+  build-test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Installer le SDK .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore (télécharge les dépendances NuGet)
+        run: dotnet restore ECommerce.slnx
+
+      - name: Build en configuration Release
+        run: dotnet build ECommerce.slnx --configuration Release --no-restore
+
+      # Il n'y a pas encore de projet de tests dans le repo : cette étape ne fait
+      # rien pour l'instant mais elle est prête pour le jour où des tests arrivent —
+      # `dotnet test` sur la solution ignore silencieusement les projets non testables.
+      - name: Test
+        run: dotnet test ECommerce.slnx --configuration Release --no-restore
+
+  # ---- Job 2 : construit l'image Docker du service Catalog et la scanne avec Trivy ----
+  # `needs: build-test` = ce job n'est lancé QUE si build-test a réussi.
+  # Inutile de scanner une image si le code ne compile même pas.
+  image-scan:
+    name: Docker build & scan (Trivy)
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      # Contexte de build = racine du repo (voir commentaire en tête du Dockerfile).
+      - name: Build de l'image Catalog
+        run: |
+          docker build \
+            -t ecommerce-catalog:${{ github.sha }} \
+            -f src/ECommerce.Catalog.Api/Dockerfile \
+            .
+
+      # CRITICAL,HIGH + exit-code 1 : le job (et donc toute la CI) échoue si une
+      # faille critique ou élevée est détectée. C'est le garde-fou sécurité.
+      - name: Scan Trivy (vulnérabilités CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          image-ref: ecommerce-catalog:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
