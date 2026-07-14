@@ -1,0 +1,54 @@
+name: CD
+
+# Se déclenche automatiquement quand le workflow CI se termine sur `main`.
+# `workflow_run` regarde un AUTRE workflow (ici "CI") plutôt qu'un push direct :
+# ça garantit qu'on ne déploie jamais du code qui n'a pas déjà été validé par la CI.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  # ---- Job 1 : déploiement automatique en pré-production ----
+  # Aucune approbation requise ici : la pré-prod sert justement à valider avant la prod.
+  deploy-preprod:
+    name: Deploy → preprod
+    runs-on: ubuntu-latest
+    # Ne tourne que si le run CI déclencheur s'est terminé avec succès.
+    if: github.event.workflow_run.conclusion == 'success'
+    environment: preprod
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      # Placeholder : à remplacer par la vraie commande de déploiement (ex. push de
+      # l'image vers un registre + `kubectl apply` / `terraform apply`, cf. UC5).
+      # Toute valeur sensible (registre, kubeconfig...) vient de GitHub Secrets,
+      # jamais écrite en clair ici.
+      - name: Déployer en pré-production
+        run: echo "Déploiement en préprod (placeholder) avec REGISTRY_PASSWORD=***"
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+
+  # ---- Job 2 : déploiement en production, derrière un gate humain ----
+  # `environment: production` est ce qui active le gate : si l'environnement GitHub
+  # "production" a des "Required reviewers" configurés (Settings > Environments),
+  # ce job se met EN PAUSE et attend qu'un reviewer clique sur "Approve".
+  # `needs: deploy-preprod` : la prod n'est même proposée à l'approbation qu'après
+  # un déploiement pré-prod réussi.
+  deploy-prod:
+    name: Deploy → production (approbation requise)
+    needs: deploy-preprod
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      # Placeholder, comme pour la pré-prod : à remplacer par la vraie commande de
+      # déploiement en production une fois l'infra cible (UC5) prête.
+      - name: Déployer en production
+        run: echo "Déploiement en production (placeholder) avec REGISTRY_PASSWORD=***"
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

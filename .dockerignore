@@ -1,0 +1,12 @@
+# Le repo commite bin/ et obj/ (voir CLAUDE.md), mais un COPY Docker qui les
+# inclut écrase le restore fraîchement fait dans l'image par les artefacts
+# locaux de l'hôte (project.assets.json d'une autre machine/SDK) : le publish
+# échoue ensuite avec NETSDK1064 ("package ... not found"). On les exclut du
+# contexte de build.
+**/bin/
+**/obj/
+
+.git/
+.github/
+.claude/
+**/*.md
